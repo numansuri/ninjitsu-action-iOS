@@ -9,7 +9,12 @@ public class ImportSetup : AssetPostprocessor
         var mi = (ModelImporter)assetImporter;
         if (!assetPath.StartsWith("Assets/ThirdParty")) return;
         mi.materialImportMode = ModelImporterMaterialImportMode.None;
-        if (assetPath.Contains("/Characters/"))
+        if (assetPath.EndsWith("/Characters/RangerFace.fbx"))
+        {
+            mi.animationType = ModelImporterAnimationType.None;
+            mi.importAnimation = false;
+        }
+        else if (assetPath.Contains("/Characters/"))
         {
             mi.animationType = ModelImporterAnimationType.Human;
             mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
@@ -50,5 +55,15 @@ public class ImportSetup : AssetPostprocessor
         ti.mipmapEnabled = true;
         ti.isReadable = p.Contains("/textures/") || p.Contains("alpha") || p.Contains("rough") || p.Contains("diff");
         if (p.Contains("alpha") || p.Contains("leaves") || p.Contains("twig") || p.Contains("grass") || p.Contains("fern")) ti.alphaIsTransparency = true;
+
+        if (p.Contains("/japanese_cedar_planks/") || p.Contains("/plaster_007/") || p.Contains("/paving_stones_070/"))
+        {
+            ti.isReadable = false;
+            var mobile = ti.GetPlatformTextureSettings("iPhone");
+            mobile.overridden = true;
+            mobile.maxTextureSize = 1024;
+            mobile.format = TextureImporterFormat.ASTC_6x6;
+            ti.SetPlatformTextureSettings(mobile);
+        }
     }
 }

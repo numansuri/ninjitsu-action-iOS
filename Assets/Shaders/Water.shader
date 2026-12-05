@@ -7,6 +7,8 @@ Shader "NinjaWorld/Water"
         _WaveScale ("Wave Scale", Float) = 0.35
         _WaveSpeed ("Wave Speed", Float) = 0.6
         _Gloss ("Gloss", Float) = 400
+        _LakeBedMap ("Baked bed depth and foam breakup", 2D) = "white" {}
+        _DepthBounds ("Terrain origin and size", Vector) = (-250,-250,500,500)
     }
     SubShader
     {
@@ -23,8 +25,10 @@ Shader "NinjaWorld/Water"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            TEXTURE2D(_LakeBedMap); SAMPLER(sampler_LakeBedMap);
             CBUFFER_START(UnityPerMaterial)
             half4 _ShallowColor, _DeepColor;
+            float4 _DepthBounds;
             float _WaveScale, _WaveSpeed, _Gloss;
             CBUFFER_END
             struct A { float4 pos : POSITION; };
@@ -49,6 +53,11 @@ Shader "NinjaWorld/Water"
             half4 frag(V i) : SV_Target
             {
                 float t = _Time.y * _WaveSpeed;
+                float2 uv = (i.wpos.xz - _DepthBounds.xy) / _DepthBounds.zw;
+                half2 bed = SAMPLE_TEXTURE2D(_LakeBedMap, sampler_LakeBedMap, uv).rg;
+                half depth = bed.r * 8.0 - 2.0;
+                clip(depth + 0.045);
+                half deep = smoothstep(0.12, 2.5, depth);
                 float2 g = grad(i.wpos.xz * 0.6, t) * _WaveScale;
                 float3 n = normalize(float3(-g.x, 1, -g.y));
                 float3 v = normalize(GetCameraPositionWS() - i.wpos);
@@ -56,13 +65,18 @@ Shader "NinjaWorld/Water"
                 float fres = pow(1 - saturate(dot(n, v)), 4);
                 float3 r = reflect(-v, n);
                 half3 refl = GlossyEnvironmentReflection(r, 0.05, 1);
-                half3 col = lerp(_ShallowColor.rgb, _DeepColor.rgb, saturate(1 - v.y * 1.5));
+                half3 col = lerp(_ShallowColor.rgb, _DeepColor.rgb, deep);
                 col = col * (L.color * saturate(L.direction.y) * 0.6 + SampleSH(n) * 0.6);
-                col = lerp(col, refl * 0.85, saturate(0.12 + fres * 0.75));
+                col = lerp(col, refl * 0.85, saturate(0.10 + fres * 0.73));
                 float3 h = normalize(L.direction + v);
-                col += L.color * pow(saturate(dot(n, h)), _Gloss) * 3;
+                col += L.color * pow(saturate(dot(n, h)), _Gloss) * 1.4;
+                half foamBand = smoothstep(0.015, 0.12, depth) * (1 - smoothstep(0.12, 0.50, depth));
+                half wash = sin(dot(i.wpos.xz, float2(1.2, 1.6)) + t * 3.0) * 0.14;
+                half foam = foamBand * smoothstep(0.47, 0.73, bed.g + wash) * 0.62;
+                col = lerp(col, half3(0.74, 0.81, 0.77), foam);
                 col = MixFog(col, i.fog);
-                return half4(col, lerp(_ShallowColor.a, 1, fres));
+                half opacity = lerp(0.24, _DeepColor.a, deep);
+                return half4(col, saturate(opacity + 0.52 * fres + foam * 0.46));
             }
             ENDHLSL
         }

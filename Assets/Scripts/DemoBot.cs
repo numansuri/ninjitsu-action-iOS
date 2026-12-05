@@ -1,5 +1,6 @@
 using UnityEngine;
 
+[DefaultExecutionOrder(20)]
 public class DemoBot : MonoBehaviour
 {
     public static bool Enabled
@@ -12,6 +13,9 @@ public class DemoBot : MonoBehaviour
         }
     }
     float think;
+
+    void Awake() => enabled = Enabled;
+
     void Update()
     {
         var gm = GameManager.I; if (!gm || !gm.playing) return;
@@ -24,22 +28,19 @@ public class DemoBot : MonoBehaviour
             if (d < 3.5f) close++;
             if (d < best) { best = d; target = n; }
         }
-        p.cam.Look(new Vector2(12f * Time.deltaTime * 10f, 0) * 0f);
         if (!target) { p.moveInput = new Vector2(0, 0.6f); return; }
         Vector3 to = target.transform.position - p.transform.position; to.y = 0;
-        Vector3 camF = Vector3.ProjectOnPlane(p.cam.transform.forward, Vector3.up).normalized;
-        Vector3 camR = Vector3.Cross(Vector3.up, camF);
-        Vector3 dir = to.normalized;
-        p.moveInput = best > 2f ? new Vector2(Vector3.Dot(dir, camR), Vector3.Dot(dir, camF)) : Vector2.zero;
         float yawTo = Mathf.DeltaAngle(p.cam.yaw, Quaternion.LookRotation(to).eulerAngles.y);
         p.cam.yaw += yawTo * Time.deltaTime * 1.5f;
+        Vector3 direction = Quaternion.Inverse(p.cam.PlanarRotation) * to.normalized;
+        p.moveInput = best > 1.15f ? new Vector2(direction.x, direction.z) : Vector2.zero;
         think -= Time.deltaTime;
         if (think <= 0)
         {
             think = 0.35f;
-            if (close >= 3 && p.spinCooldown <= 0) p.spinPressed = true;
-            else if (best < 2.8f) p.attackPressed = true;
-            else if (p.health.current < 35 && Random.value < 0.2f) p.rollPressed = true;
+            p.SelectStyle(close >= 3 ? FightingStyle.Sword : FightingStyle.Unarmed);
+            if (target.Telegraphing && best < 2.5f) p.QueueDodge();
+            else if (best < 1.7f) p.QueueAttack(close >= 3 ? AttackButton.Heavy : AttackButton.Light);
         }
     }
 }

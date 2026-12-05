@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+[DefaultExecutionOrder(10)]
 public class GameManager : MonoBehaviour
 {
     public static GameManager I;
@@ -71,7 +72,8 @@ public class GameManager : MonoBehaviour
             if (pos.y > World.WaterLevel + 0.3f && !Physics.CheckSphere(pos + Vector3.up, 0.6f, ~(1 << World.CharacterLayer), QueryTriggerInteraction.Ignore)) break;
         }
         var prefab = k == NinjaKind.Elite ? elitePrefab : k == NinjaKind.Thrower ? throwerPrefab : bladePrefab;
-        var go = Instantiate(prefab, pos + Vector3.up * 0.1f, Quaternion.LookRotation(player.transform.position - pos));
+        Vector3 heading = Vector3.ProjectOnPlane(player.transform.position - pos, Vector3.up);
+        var go = Instantiate(prefab, pos + Vector3.up * 0.1f, Quaternion.LookRotation(heading));
         go.SetActive(true);
         Fx.Smoke(pos + Vector3.up);
         ninjas.Add(go.GetComponent<Ninja>());
@@ -121,20 +123,23 @@ public class GameManager : MonoBehaviour
     {
         if (!playing) return;
         if (hud.joystick) player.moveInput = hud.joystick.Value;
-        player.lookInput = hud.lookPad ? hud.lookPad.Delta : Vector2.zero;
-        if (hud.attack && hud.attack.Pressed) player.attackPressed = true;
-        if (hud.spin && hud.spin.Pressed) player.spinPressed = true;
-        if (hud.roll && hud.roll.Pressed) player.rollPressed = true;
+        player.lookInput = hud.lookPad ? hud.lookPad.ConsumeDelta() : Vector2.zero;
+        if (hud.attack.Pressed) player.QueueAttack(AttackButton.Light);
+        if (hud.heavy.Pressed) player.QueueAttack(AttackButton.Heavy);
+        if (hud.roll.Pressed) player.QueueDodge();
         if (hud.jump && hud.jump.Pressed) player.jumpPressed = true;
 #if UNITY_EDITOR || UNITY_STANDALONE
         var k = new Vector2((Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0), (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0));
         if (k != Vector2.zero) player.moveInput = k;
-        if (Input.GetKeyDown(KeyCode.J)) player.attackPressed = true;
-        if (Input.GetKeyDown(KeyCode.K)) player.spinPressed = true;
-        if (Input.GetKeyDown(KeyCode.L)) player.rollPressed = true;
+        if (Input.GetKeyDown(KeyCode.J)) player.QueueAttack(AttackButton.Light);
+        if (Input.GetKeyDown(KeyCode.K)) player.QueueAttack(AttackButton.Heavy);
+        if (Input.GetKeyDown(KeyCode.L)) player.QueueDodge();
+        if (Input.GetKeyDown(KeyCode.Alpha1)) player.SelectStyle(FightingStyle.Unarmed);
+        if (Input.GetKeyDown(KeyCode.Alpha2)) player.SelectStyle(FightingStyle.Sword);
+        if (Input.GetKeyDown(KeyCode.Alpha3)) player.SelectStyle(FightingStyle.Nunchaku);
         if (Input.GetKeyDown(KeyCode.Space)) player.jumpPressed = true;
 #endif
-        hud.spin.SetCooldown(player.spinCooldown / player.spinCooldownMax);
+        hud.UpdateCombat(player);
         hud.UpdateStats(player.health.current / player.health.max, kills, wave, player, ninjas);
     }
 }

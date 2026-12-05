@@ -9,15 +9,15 @@ TerrainLayer:
   m_Name: Layer_grass
   m_DiffuseTexture: {fileID: 2800000, guid: ed3f02b0d7f0b451fb388a9cf39af251, type: 3}
   m_NormalMapTexture: {fileID: 2800000, guid: e3698ebbd05f94d1598802b8179a790f, type: 3}
-  m_MaskMapTexture: {fileID: 2800000, guid: aa30a06d540074f31873621105df2245, type: 3}
+  m_MaskMapTexture: {fileID: 2800000, guid: 1f82386ef3542415d9cf2049cca98b70, type: 3}
   m_TileSize: {x: 6, y: 6}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
   m_Metallic: 0
   m_Smoothness: 0
-  m_NormalScale: 1
+  m_NormalScale: 0.94
   m_DiffuseRemapMin: {x: 0, y: 0, z: 0, w: 0}
-  m_DiffuseRemapMax: {x: 0.72, y: 0.95, z: 0.55, w: 1}
+  m_DiffuseRemapMax: {x: 0.78, y: 0.88, z: 0.67, w: 1}
   m_MaskMapRemapMin: {x: 0, y: 0, z: 0, w: 0}
-  m_MaskMapRemapMax: {x: 1, y: 1, z: 1, w: 1}
+  m_MaskMapRemapMax: {x: 0, y: 1, z: 1, w: 0.72}
   m_SmoothnessSource: 1

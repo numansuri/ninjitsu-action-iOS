@@ -24,15 +24,17 @@ public class Anim : MonoBehaviour
         current = state;
     }
 
-    public void Locomotion(float speed01, float fade = 0.2f)
+    public void Locomotion(float speed01, float fade = 0.2f, bool unarmed = false)
     {
         animator.SetFloat("Speed", speed01, 0.1f, Time.deltaTime);
-        if (current != "Locomotion")
+        string state = unarmed ? "UnarmedLocomotion" : "Locomotion";
+        if (current != state)
         {
-            animator.CrossFadeInFixedTime("Locomotion", fade, 0);
-            current = "Locomotion";
+            animator.CrossFadeInFixedTime(state, fade, 0);
+            current = state;
         }
     }
 
+    public bool IsLocomotion => current == "Locomotion" || current == "UnarmedLocomotion";
     public string Current => current;
 }

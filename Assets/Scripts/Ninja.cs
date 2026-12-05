@@ -18,23 +18,30 @@ public class Ninja : MonoBehaviour
     bool busy;
     Coroutine action;
     Material bladeMat;
+    public bool Telegraphing { get; private set; }
+    internal Vector3 OverheadPosition => transform.TransformPoint(cc.center + Vector3.up * (cc.height * 0.5f + 0.27f));
 
     void Awake()
     {
         cc = GetComponent<CharacterController>();
-        bladeMat = bladeRenderer ? bladeRenderer.material : null;
+        if (bladeRenderer && !bladeMat) SetBladeRenderer(bladeRenderer);
         cooldown = Random.Range(0.8f, 2f);
         health.Died += () => { if (action != null) StopCoroutine(action); StartCoroutine(Die()); };
     }
 
-    public void TakeHit(float dmg, Vector3 from, float knock)
+    public void SetBladeRenderer(Renderer blade)
     {
-        if (!health.Hit(dmg, from)) return;
+        bladeRenderer = blade;
+        bladeMat = blade.material;
+    }
+
+    public bool TakeHit(float dmg, Vector3 from, float knock)
+    {
+        if (!health.Hit(dmg, from)) return false;
         Fx.Blood(transform.position + Vector3.up * 1.2f);
         Fx.Sparks(transform.position + Vector3.up * 1.2f, 8);
-        if (health.Dead) return;
-        if (kind == NinjaKind.Elite && knock < 2f && busy) return;
-        Act(Stagger(from, knock));
+        if (!health.Dead && !(kind == NinjaKind.Elite && knock < 2f && busy)) Act(Stagger(from, knock));
+        return true;
     }
 
     void Update()
@@ -44,7 +51,7 @@ public class Ninja : MonoBehaviour
         Vector3 to = p.transform.position - transform.position; to.y = 0;
         float dist = to.magnitude;
         cooldown -= Time.deltaTime;
-        if (busy) { Gravity(Vector3.zero); return; }
+        if (busy) return;
         if (p.health.Dead) { anim.Locomotion(0); Gravity(Vector3.zero); return; }
 
         Vector3 dir = to.normalized;
@@ -65,7 +72,7 @@ public class Ninja : MonoBehaviour
             if (m < 1.4f && m > 0.01f) vel += d / m * (1.4f - m) * 4f;
         }
 
-        if (dist < 25f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 8f);
+        FacePlayer(dir, 8f);
         Gravity(vel);
         float s = vel.magnitude / speed;
         anim.Locomotion(s > 0.5f ? 0.9f : s * 0.6f);
@@ -76,6 +83,12 @@ public class Ninja : MonoBehaviour
             else if (kind == NinjaKind.Thrower && dist < 16f && dist > 3f) Act(Throw());
             else if (kind == NinjaKind.Thrower && dist <= 3f && GameManager.I.TryTakeAttackToken(this)) Act(Slash());
         }
+    }
+
+    void FacePlayer(Vector3 direction, float turnRate)
+    {
+        if (direction.sqrMagnitude < 0.0001f) return;
+        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), Time.deltaTime * turnRate);
     }
 
     void Gravity(Vector3 h)
@@ -90,6 +103,8 @@ public class Ninja : MonoBehaviour
 
     void SetGlow(bool on)
     {
+        Telegraphing = on;
+        if (on) CombatAudio.Play(CombatSound.Warning, transform.position);
         if (!bladeMat) return;
         bladeMat.EnableKeyword("_EMISSION");
         bladeMat.SetColor("_EmissionColor", on ? new Color(3f, 0.25f, 0.1f) : Color.black);
@@ -107,7 +122,7 @@ public class Ninja : MonoBehaviour
         {
             e += Time.deltaTime;
             Vector3 d = p.transform.position - transform.position; d.y = 0;
-            if (d.sqrMagnitude > 0.01f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(d), Time.deltaTime * 6f);
+            FacePlayer(d, 6f);
             Gravity(Vector3.zero);
             yield return null;
         }
@@ -121,8 +136,8 @@ public class Ninja : MonoBehaviour
             if (!hit && e > 0.12f)
             {
                 hit = true;
-                Vector3 d = p.transform.position - transform.position; d.y = 0;
-                if (d.magnitude < 2.6f && Vector3.Angle(transform.forward, d) < 70f) p.TakeHit(damage, transform.position);
+                if (CanReachWithSlash(p.transform.position)) p.TakeHit(damage, transform.position);
+                else if (p.DodgeCounterWindow && CanReachWithSlash(p.DodgeOrigin)) p.RewardDodge();
             }
             yield return null;
         }
@@ -131,20 +146,29 @@ public class Ninja : MonoBehaviour
         cooldown = Random.Range(1.6f, 3.2f);
     }
 
+    bool CanReachWithSlash(Vector3 point)
+    {
+        Vector3 direction = Vector3.ProjectOnPlane(point - transform.position, Vector3.up);
+        return direction.sqrMagnitude < 2.6f * 2.6f && Vector3.Angle(transform.forward, direction) < 70f
+            && !Physics.Linecast(transform.position + Vector3.up, point + Vector3.up, World.GroundLayers, QueryTriggerInteraction.Ignore);
+    }
+
     IEnumerator Throw()
     {
         anim.Play("OverhandThrow", 0.1f, 1.1f);
+        SetGlow(true);
         float len = anim.Length("OverhandThrow") / 1.1f, e = 0; bool thrown = false;
         var p = GameManager.I.player;
         while (e < len * 0.8f)
         {
             e += Time.deltaTime;
             Vector3 d = p.transform.position - transform.position; d.y = 0;
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(d), Time.deltaTime * 8f);
+            FacePlayer(d, 8f);
             Gravity(Vector3.zero);
             if (!thrown && e > len * 0.45f)
             {
                 thrown = true;
+                SetGlow(false);
                 Vector3 from = transform.position + Vector3.up * 1.5f + transform.forward * 0.6f;
                 Vector3 aim = p.transform.position + Vector3.up * 1.1f;
                 var s = Instantiate(shurikenPrefab, from, Quaternion.identity).GetComponent<Shuriken>();

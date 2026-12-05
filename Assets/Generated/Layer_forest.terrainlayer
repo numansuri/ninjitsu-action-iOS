@@ -9,7 +9,7 @@ TerrainLayer:
   m_Name: Layer_forest
   m_DiffuseTexture: {fileID: 2800000, guid: 61bbb325ebfdf4d1799fcc1473332b3f, type: 3}
   m_NormalMapTexture: {fileID: 2800000, guid: 471de8409558f4f78b59bb4b9fbb3332, type: 3}
-  m_MaskMapTexture: {fileID: 2800000, guid: aa30a06d540074f31873621105df2245, type: 3}
+  m_MaskMapTexture: {fileID: 2800000, guid: 2e40f68ec175c4d508af9e6911284f2d, type: 3}
   m_TileSize: {x: 5, y: 5}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
@@ -17,7 +17,7 @@ TerrainLayer:
   m_Smoothness: 0
   m_NormalScale: 1
   m_DiffuseRemapMin: {x: 0, y: 0, z: 0, w: 0}
-  m_DiffuseRemapMax: {x: 0.85, y: 0.95, z: 0.75, w: 1}
+  m_DiffuseRemapMax: {x: 0.87, y: 0.91, z: 0.77, w: 1}
   m_MaskMapRemapMin: {x: 0, y: 0, z: 0, w: 0}
-  m_MaskMapRemapMax: {x: 1, y: 1, z: 1, w: 1}
+  m_MaskMapRemapMax: {x: 0, y: 1, z: 1, w: 0.55}
   m_SmoothnessSource: 1

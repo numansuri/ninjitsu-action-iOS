@@ -8,10 +8,13 @@ public class CameraRig : MonoBehaviour
     public float height = 1.55f;
     public LayerMask obstacles;
     public float lookSensitivity = 0.18f;
+    public Quaternion PlanarRotation => Quaternion.Euler(0f, yaw, 0f);
+    public Camera ViewCamera { get; private set; }
     float currentDist;
     Vector3 shake;
     float shakeT;
 
+    void Awake() => ViewCamera = GetComponent<Camera>();
     void Start() { currentDist = distance; if (target) yaw = target.eulerAngles.y; }
 
     public void Look(Vector2 delta)

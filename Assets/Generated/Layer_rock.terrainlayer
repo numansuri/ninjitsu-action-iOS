@@ -9,15 +9,15 @@ TerrainLayer:
   m_Name: Layer_rock
   m_DiffuseTexture: {fileID: 2800000, guid: 00c923e087f8a4269928ea587cae8396, type: 3}
   m_NormalMapTexture: {fileID: 2800000, guid: 6fdc78e34f8ce41de8d6a416d63baee9, type: 3}
-  m_MaskMapTexture: {fileID: 2800000, guid: aa30a06d540074f31873621105df2245, type: 3}
-  m_TileSize: {x: 18, y: 18}
+  m_MaskMapTexture: {fileID: 2800000, guid: e2f748f11864b49dc84a984943f5327c, type: 3}
+  m_TileSize: {x: 12, y: 12}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
   m_Metallic: 0
   m_Smoothness: 0
-  m_NormalScale: 1
+  m_NormalScale: 0.78
   m_DiffuseRemapMin: {x: 0, y: 0, z: 0, w: 0}
-  m_DiffuseRemapMax: {x: 0.75, y: 0.75, z: 0.78, w: 1}
+  m_DiffuseRemapMax: {x: 0.81, y: 0.82, z: 0.83, w: 1}
   m_MaskMapRemapMin: {x: 0, y: 0, z: 0, w: 0}
-  m_MaskMapRemapMax: {x: 1, y: 1, z: 1, w: 1}
+  m_MaskMapRemapMax: {x: 0, y: 1, z: 1, w: 0.58}
   m_SmoothnessSource: 1

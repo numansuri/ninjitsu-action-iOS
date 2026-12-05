@@ -8,7 +8,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
-public static class NinjaBuilder
+public static partial class NinjaBuilder
 {
     const string TP = "Assets/ThirdParty";
     const string GEN = "Assets/Generated";
@@ -31,6 +31,8 @@ public static class NinjaBuilder
         BuildLighting();
         var controller = BuildAnimator();
         var gm = BuildGameplay(terrain, controller);
+        EnhanceCourtyard(terrain, village.transform);
+        BuildIslandArt(terrain, village.transform, gm.player);
         EditorSceneManager.SaveScene(scene, "Assets/Scenes/Main.unity");
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Scenes/Main.unity", true) };
         SetupPlayer();
@@ -722,7 +724,6 @@ public static class NinjaBuilder
     // ---------- animation ----------
     static AnimatorController BuildAnimator()
     {
-        var clips = new Dictionary<string, AnimationClip>();
         foreach (var f in new[] { $"{TP}/Animations/UAL1_Standard.fbx", $"{TP}/Animations/UAL2_Standard.fbx" })
         {
             var mi = (ModelImporter)AssetImporter.GetAtPath(f);
@@ -739,8 +740,7 @@ public static class NinjaBuilder
             mi.SaveAndReimport();
             AssetDatabase.ImportAsset(f, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
         }
-        foreach (var f in new[] { $"{TP}/Animations/UAL1_Standard.fbx", $"{TP}/Animations/UAL2_Standard.fbx" })
-            foreach (var c in AssetDatabase.LoadAllAssetsAtPath(f).OfType<AnimationClip>()) if (!c.name.StartsWith("__preview")) clips[c.name.Substring(c.name.LastIndexOf('|') + 1)] = c;
+        var clips = ReadFighterClips();
         Debug.Log("CLIPS: " + string.Join(",", clips.Keys));
         string path = $"{GEN}/Fighter.controller";
         AssetDatabase.DeleteAsset(path);
@@ -748,21 +748,68 @@ public static class NinjaBuilder
         ac.AddParameter("Speed", AnimatorControllerParameterType.Float);
         ac.AddParameter("ActionSpeed", AnimatorControllerParameterType.Float);
         ac.parameters = ac.parameters.Select(p => { if (p.name == "ActionSpeed") p.defaultFloat = 1; return p; }).ToArray();
-        var sm = ac.layers[0].stateMachine;
-        var loco = ac.CreateBlendTreeInController("Locomotion", out var tree, 0);
-        tree.blendParameter = "Speed"; tree.blendType = BlendTreeType.Simple1D; tree.useAutomaticThresholds = false;
-        tree.AddChild(clips.GetValueOrDefault("Sword_Idle") ?? clips["Idle_Loop"], 0f);
-        tree.AddChild(clips["Walk_Loop"], 0.3f);
-        tree.AddChild(clips["Jog_Fwd_Loop"], 0.66f);
-        tree.AddChild(clips["Sprint_Loop"], 1f);
-        sm.defaultState = loco;
+        var layers = ac.layers;
+        layers[0].iKPass = true;
+        ac.layers = layers;
+        var sm = layers[0].stateMachine;
+        sm.defaultState = AddLocomotion(ac, "Locomotion", clips, "Sword_Idle");
         foreach (var n in new[] { "Sword_Regular_A", "Sword_Regular_B", "Sword_Regular_C", "Sword_Heavy_Combo", "Sword_Regular_Combo", "Sword_Dash", "Roll", "Hit_Chest", "Hit_Knockback", "Death01", "NinjaJump_Start", "NinjaJump_Idle_Loop", "NinjaJump_Land", "OverhandThrow", "Idle_Loop" })
         {
             if (!clips.TryGetValue(n, out var c)) { Debug.LogWarning("no clip " + n); continue; }
-            var s = sm.AddState(n); s.motion = c; s.speedParameterActive = true; s.speedParameter = "ActionSpeed";
+            AddAction(sm, n, c);
         }
+        AddCombatAnimations(ac, clips);
         EditorUtility.SetDirty(ac);
         return ac;
+    }
+
+    [MenuItem("Ninja/Update Combat Animations")]
+    public static void UpdateCombatAnimations()
+    {
+        var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>($"{GEN}/Fighter.controller");
+        AddCombatAnimations(controller, ReadFighterClips());
+        AssetDatabase.SaveAssets();
+    }
+
+    static Dictionary<string, AnimationClip> ReadFighterClips()
+    {
+        var clips = new Dictionary<string, AnimationClip>();
+        foreach (var file in new[] { $"{TP}/Animations/UAL1_Standard.fbx", $"{TP}/Animations/UAL2_Standard.fbx" })
+            foreach (var clip in AssetDatabase.LoadAllAssetsAtPath(file).OfType<AnimationClip>())
+                if (!clip.name.StartsWith("__preview")) clips[clip.name.Substring(clip.name.LastIndexOf('|') + 1)] = clip;
+        return clips;
+    }
+
+    static void AddCombatAnimations(AnimatorController controller, Dictionary<string, AnimationClip> clips)
+    {
+        var machine = controller.layers[0].stateMachine;
+        var names = new HashSet<string>(machine.states.Select(child => child.state.name));
+        if (names.Add("UnarmedLocomotion")) AddLocomotion(controller, "UnarmedLocomotion", clips, "Idle_Loop");
+        foreach (string name in new[] { "Punch_Jab", "Punch_Cross", "Sword_Attack", "Unarmed_Kick" })
+            if (names.Add(name)) AddAction(machine, name, clips[name == "Unarmed_Kick" ? "Idle_Loop" : name]);
+        EditorUtility.SetDirty(machine);
+        EditorUtility.SetDirty(controller);
+    }
+
+    static AnimatorState AddLocomotion(AnimatorController controller, string name, Dictionary<string, AnimationClip> clips, string idle)
+    {
+        var state = controller.CreateBlendTreeInController(name, out var tree, 0);
+        tree.blendParameter = "Speed";
+        tree.blendType = BlendTreeType.Simple1D;
+        tree.useAutomaticThresholds = false;
+        tree.AddChild(clips.GetValueOrDefault(idle) ?? clips["Idle_Loop"], 0f);
+        tree.AddChild(clips["Walk_Loop"], 0.3f);
+        tree.AddChild(clips["Jog_Fwd_Loop"], 0.66f);
+        tree.AddChild(clips["Sprint_Loop"], 1f);
+        return state;
+    }
+
+    static void AddAction(AnimatorStateMachine machine, string name, AnimationClip clip)
+    {
+        var state = machine.AddState(name);
+        state.motion = clip;
+        state.speedParameterActive = true;
+        state.speedParameter = "ActionSpeed";
     }
 
     // ---------- characters ----------
@@ -778,6 +825,8 @@ public static class NinjaBuilder
         var fbx = AssetDatabase.LoadAssetAtPath<GameObject>($"{TP}/Characters/Male_Ranger.fbx");
         var root = new GameObject(name);
         var model = (GameObject)Object.Instantiate(fbx, root.transform); model.name = "Model";
+        // The ranger mesh faces local -Z, while the character controllers face +Z.
+        model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
         float scale = kind == NinjaKind.Elite ? 1.18f : 1f;
         model.transform.localScale = Vector3.one * scale;
         foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
@@ -790,6 +839,7 @@ public static class NinjaBuilder
         }
         var anim = model.GetComponent<Animator>() ?? model.AddComponent<Animator>();
         anim.runtimeAnimatorController = ac; anim.applyRootMotion = false;
+        if (player) SetupPlayerModel(anim);
         var cc = root.AddComponent<CharacterController>(); cc.height = 1.8f * scale; cc.radius = 0.35f * scale; cc.center = new Vector3(0, 0.92f * scale, 0); cc.stepOffset = 0.45f; cc.slopeLimit = 50;
         SetLayer(root, World.CharacterLayer);
         var a = root.AddComponent<Anim>(); a.animator = anim;
@@ -800,6 +850,31 @@ public static class NinjaBuilder
         var holderS = holder.gameObject.AddComponent<KatanaMount>();
         holderS.bladeMat = blade; holderS.wrap = Mat("Wrap", null, null, new Color(0.08f, 0.06f, 0.05f), 0.2f); holderS.guard = Mat("Guard", null, null, new Color(0.6f, 0.5f, 0.3f), 0.7f, 1f);
         return root;
+    }
+
+    static void SetupPlayerModel(Animator animator)
+    {
+        var model = animator.transform;
+        var head = animator.GetBoneTransform(HumanBodyBones.Head);
+        var faceAsset = AssetDatabase.LoadAssetAtPath<GameObject>($"{TP}/Characters/RangerFace.fbx");
+        var face = Object.Instantiate(faceAsset, model);
+        face.name = "Ranger Face";
+        face.transform.SetParent(head, true);
+
+        string textures = $"{TP}/Characters/Textures";
+        var skin = Mat("RangerFaceSkin", Tex($"{textures}/T_Superhero_Male_Dark.png"), null, Color.white, 0.3f);
+        var eyes = Mat("RangerFaceEyes", Tex($"{textures}/T_Eye_Brown.png"), null, Color.white, 0.45f);
+        var brows = Mat("RangerFaceBrows", null, null, new Color(0.08f, 0.05f, 0.04f), 0.2f);
+        foreach (var renderer in face.GetComponentsInChildren<MeshRenderer>())
+        {
+            renderer.sharedMaterial = renderer.name switch
+            {
+                "Eyes" => eyes,
+                "Eyebrows" => brows,
+                _ => skin
+            };
+        }
+        SetLayer(face, World.CharacterLayer);
     }
 
     static void SetLayer(GameObject g, int l) { foreach (var t in g.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = l; }
